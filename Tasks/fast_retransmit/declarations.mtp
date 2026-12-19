@@ -1,0 +1,50 @@
+// Shared declarations, given to the model in the prompt. Do not redeclare or change them.
+//
+// Task: the sender's reaction to one incoming packet, as described by RFC 5681 section 3.2.
+// - The application has no unsent data, so no new data is ever sent.
+// - When an ACK for new data arrives outside of fast recovery, leave cwnd unchanged
+//   (slow start and congestion avoidance are handled elsewhere).
+// - Where the RFC gives an upper limit for a value, use that limit.
+// - Every data segment is full-sized (smss bytes).
+// - Sequence numbers do not wrap around, and there is only one flow.
+// - Every incoming packet updates rwnd to the window that it advertises.
+// - A packet that neither acknowledges new data nor is a duplicate ACK changes nothing else.
+//   In particular, it does not reset the count of duplicate ACKs.
+//
+// Write:
+// - Your own event types.
+// - An rx_net_parser module with the function
+//       list<event_t> packet_parser(IpHeader ip, pkt_t packet)
+//   To read the packet: TcpPacket pkt; packet.extract_hdr(pkt);
+// - Event processors that take the event, the TcpContext and, if needed, an interm_output that you declare.
+//   They return void, or list<instr_t> if they send packets.
+//   To send a packet: fill in a TcpPacket pkt, then instrs.add(pkt_gen_instr(ctx.local_ip, ctx.remote_ip, pkt));
+//   The target adds the data_len bytes of data that start at seq.
+// - A dispatch table.
+
+context TcpContext {
+    int32 local_ip;
+    int32 remote_ip;
+    int32 smss;
+    int32 cwnd;
+    int32 ssthresh;
+    int32 snd_una;           // first unacknowledged sequence number
+    int32 snd_nxt;           // next sequence number to send
+    int32 rwnd;              // window advertised in the last ACK
+    int32 dup_acks;          // starts at 0
+    bool in_fast_recovery;   // starts as false
+}
+
+header IpHeader {
+    int32 src;
+    int32 dst;
+}
+
+pkt_bp TcpPacket {
+    int32 seq;
+    int32 ack_no;
+    int32 rwnd;
+    int32 data_len;          // bytes of data in the packet
+    bool syn;
+    bool fin;
+}

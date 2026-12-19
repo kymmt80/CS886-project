@@ -1,0 +1,38 @@
+The following MTP declarations define the scope of the task and the interface
+that the final MTP program must use:
+
+{{ mtp_declarations }}
+
+{% if solo_run -%}
+Your task is to translate the following documentation into MTP.
+
+{{ rfc_document }}
+
+{% elif stage == 1 -%}
+Your task is to translate the following documentation into {{ target_language }}.
+
+{{ rfc_document }}
+
+Return only the generated {{ target_language }} code.
+{%- endif %}
+{%- if solo_run or stage == 2 -%}
+First, carefully study the MTP grammar, The following ANTLR grammar defines the syntax of MTP.
+The generated code must conform to this grammar:
+
+{{ mtp_grammar }}
+
+The following documentation explains the semantics
+of the language:
+
+{{ mtp_documentation }}
+
+
+{% if not solo_run -%}
+Translate the following {{ target_language }} program
+into MTP:
+
+{{ intermediate_code }}
+
+{% endif -%}
+Return only the generated MTP code.
+{%- endif %}

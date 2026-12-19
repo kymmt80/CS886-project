@@ -1,0 +1,272 @@
+grammar MTP;
+
+// Parser
+
+initial     : (structLike|funcEP|qSet|dispatcher|commonModule)* EOF
+            ;
+
+commonModule: (RX_APP_PARSER|RX_NET_PARSER|TX_APP_SCHED|TX_NET_SCHED|SCHED) ID '{' ((funcEP)|((queueDecl|varDecl|flowMap) SEMICOLON))* '}'
+            ;
+
+queueDecl   : QUEUE_T '<' (ID|NAMESPACED_ID) '>' ID '(' (queueDeclArg)? ')'
+            ;
+
+queueDeclArg: (INT | FLOAT | ID) COMMA queueDeclArg
+            | (INT | FLOAT | ID)
+            ;
+
+flowMap     : FLOW_MAP_T '<' baseType '>' ID '(' symbol ')'
+            ;
+
+dispatcher  : DISPATCH ID '{' dispEPs* '}'
+            ;
+
+dispEPs     : (ID|(NAMESPACED_ID)) ARROW '{' ID (COMMA ID)* '}' SEMICOLON
+            ;
+
+structLike  : (CONTEXT_T| STRUCT | INTERM_OUT | INTERM_OUT_SHORT | EVENT | HEADER | APP_HDR | PKT_BP ) ID '{' (varDecl SEMICOLON)* '}'
+            | EVENT ID COLON (ID|NAMESPACED_ID) '{' (varDecl SEMICOLON)* '}'
+            ;
+
+funcEP      : (type|VOID_T) ID ('<' 'T' '>')?'(' (funcArgs)? ')'curlyBrack
+            ;
+
+funcArgs    : ((type|'T') name | (QUEUE_T '<' 'T' '>' name)) COMMA funcArgs
+            | ((type|'T') name | (QUEUE_T '<' 'T' '>' name))
+            ;
+
+qSet        : Q_SET ID '{' (queueDecl SEMICOLON)* '}'
+            ;
+
+statement   : (condition|forCommon|forEach|assign SEMICOLON|returnMTP SEMICOLON|varDecl SEMICOLON| BREAK SEMICOLON|expression SEMICOLON)
+            ;
+
+condition   : IF '(' expression ')' curlyBrack ELSE curlyBrack
+            | IF '(' expression ')' curlyBrack
+            ;
+
+forCommon   : FOR '(' forArg ')' curlyBrack
+            | WHILE '(' orMTP ')' curlyBrack
+            ;
+
+forArg      : (varDecl|assign)? SEMICOLON orMTP SEMICOLON assign
+            ;
+
+forEach     : FOR '(' name (COMMA name)* IN identifier ')' curlyBrack
+            ;
+
+curlyBrack  : '{' statement* '}'
+            | statement
+            ;
+
+returnMTP   : RETURN (expression)?
+            ;
+
+varDecl     : type name (ASSIGN expression)?
+            ;
+
+type        : LIST_T '<' baseType '>'
+            | baseType
+            ;
+
+baseType    : (INT8_T|INT16_T|INT32_T|INT64_T|FLOAT_T|BOOL_T|STREAM_T|EVENT_T|PACKET_T|QUEUE_T|TIMER_T|BIT_T '<' INT '>'|ID|Q_SET_T|PKT_BP|INTERM_OUT_SHORT|opaqueType)
+            ;
+
+opaqueType  : (ADDR_T|INSTR_T|DATA_T|CHECKSUM16_T|FLOW_ID_T|BUFFER_ID_T|SLIDING_WND_T)
+            ;
+
+// Keywords that may also name a variable or a field
+name        : (ID|EVENT|LEN|PUSH|PKT_BP|FLOW_ID_T|INTERM_OUT_SHORT)
+            ;
+
+assign      : identifier ASSIGN expression
+            ;
+
+expression  : orMTP;
+
+// The binary operators are left associative
+orMTP       : andMTP (OR andMTP)*
+            ;
+
+andMTP      : comparison (AND comparison)*
+            ;
+
+comparison  : relational ((EQUAL|NOT_EQUAL) relational)*
+            ;
+
+relational  : mathLow ((GREATER|LESS|GREATER_EQ|LESS_EQ) mathLow)*
+            ;
+
+mathLow     : mathHigh ((PLUS|MINUS) mathHigh)*
+            ;
+
+mathHigh    : unary ((MULT|DIVIDE|MOD) unary)*
+            ;
+
+unary       : (MINUS|NOT) value
+            | value  
+            ;
+
+value       :  builtInNonVoid '('(expression (COMMA expression)*)? ')'
+            | '(' expression ')' 
+            | symbol 
+            ;
+
+symbol      : (identifier|INT|FLOAT|FALSE|TRUE|NEW_PKT '(' ')')
+            ;
+
+identifier  : identifier DOT name
+            | identifier DOT builtMethod '(' (expression (COMMA expression)*)? ')'
+            | identifier DOT ADD_HDR'('(expression|('{'expression (COMMA expression)*'}'))')'
+            | identifier '[' expression (COLON expression)? ']'
+            | name
+            ;
+
+namespaced_identifier  : ID INHERITS identifier
+            ;
+
+NAMESPACED_ID : ID INHERITS ID
+            ;
+
+builtMethod   : (ADD_F|REMOVE_F|EXTRACT_HDR|ADD_DATA|GET_DATA|PUSH|POP|LEN|MEM_APPEND|RATE|ACTIVE|SET_DURATION|IS_ACTIVE|START|STOP|RESTART)
+            ;
+
+builtInNonVoid  :  (TYPE_F|BYTE|CEIL|MIN|MAX|ABS|SET_FLOW|GET_FLOW|SECOND|MILLISECOND|MICROSECOND|NOW|MEM_WRITE|INT8_T|INT16_T|INT32_T|INT64_T
+                  |PKT_GEN_INSTR|TIMER_START|TIMER_RESTART|TIMER_STOP|NEW_CTX_INSTR|NEW_RX_ORDERED_DATA|ADD_RX_DATA_SEG|FLUSH_AND_NOTIFY);
+
+// Lexer
+
+SEMICOLON   : ';' ;
+COMMA       : ',' ;
+COLON       : ':' ;
+DOT         : '.' ;
+ARROW       : '->' ;
+INHERITS    : '::' ;
+
+// Keywords
+
+IF          : 'if' ;
+ELSE        : 'else' ;
+FOR         : 'for' ;
+WHILE       : 'while' ;
+BREAK       : 'break' ;
+FOREACH     : 'foreach' ;
+IN          : 'in' ;
+RETURN      : 'return' ;
+
+// Types
+
+INT8_T      : 'int8' ;
+INT16_T     : 'int16' ;
+INT32_T     : 'int32' ;
+INT64_T     : 'int64' ;
+FLOAT_T     : 'float' ;
+BOOL_T      : 'bool' ;
+STREAM_T    : 'stream' ;
+EVENT       : 'event' ;
+EVENT_T     : 'event_t' ;
+QUEUE_T     : 'queue_t' ;
+DISPATCH    : 'dispatch' | 'dispatcher' ;
+CONTEXT_T   : 'context' ;
+PACKET_T    : 'pkt_t' ;
+LIST_T      : 'list' ;
+VOID_T      : 'void' ;
+FLOW_MAP_T  : 'flow_map' ;
+TX_QUEUE_T  : 'tx_queue_t' ;
+HEADER      : 'header' ;
+APP_HDR     : 'app_hdr' ;
+PKT_BP      : 'pkt_bp' ;
+STRUCT      : 'struct' ;
+INTERM_OUT  : 'interm_output' ;
+INTERM_OUT_SHORT : 'interm_out' ;  // accepted as another spelling of interm_output, and still usable as a name
+RX_APP_PARSER   : 'rx_app_parser' ;
+RX_NET_PARSER   : 'rx_net_parser' ;
+TX_APP_SCHED    : 'tx_app_sched' ;
+TX_NET_SCHED    : 'tx_net_sched' ;
+SCHED       : 'sched' ;
+TIMER_T     : 'timer_t' ;
+BIT_T       : 'bit' ;
+Q_SET       : 'q_set' ;
+Q_SET_T     : 'q_set_t' ;
+ADDR_T      : 'addr_t' ;
+INSTR_T     : 'instr_t' ;
+DATA_T      : 'data_t' ;
+CHECKSUM16_T    : 'checksum16_t' ;
+FLOW_ID_T   : 'flow_id' ;
+BUFFER_ID_T : 'buffer_id_t' ;
+SLIDING_WND_T   : 'sliding_wnd' ;
+
+// Operators
+
+PLUS        : '+' ;
+MINUS       : '-' ;
+DIVIDE      : '/' ;
+MULT        : '*' ;
+MOD         : '%' ;
+GREATER     : '>' ;
+LESS        : '<' ;
+GREATER_EQ  : '>=' ;
+LESS_EQ     : '<=' ;
+EQUAL       : '==' ;
+NOT_EQUAL   : '!=' ;
+AND         : '&&' ;
+OR          : '||' ;
+ASSIGN      : '='  ;
+NOT         : '!'  ;
+
+// Builtin functions
+
+SET_FLOW    : 'set_flow_id' ;
+GET_FLOW    : 'get_flow_id' ;
+ACTIVE      : 'active' ;
+ADD_F       : 'add' ;
+REMOVE_F    : 'remove' ;
+ADD_HDR     : 'add_hdr' ;
+EXTRACT_HDR : 'extract_hdr' ;
+ADD_DATA    : 'add_data' ;
+GET_DATA    : 'get_data' ;
+PUSH        : 'push' ;
+POP         : 'pop' ;
+LEN         : 'len' ;
+MEM_APPEND  : 'mem_append' ;
+RATE        : 'rate' ;
+NEW_PKT     : 'new_pkt' ;
+TYPE_F      : 'type' ;
+BYTE        : 'byte' ;
+CEIL        : 'ceil' ;
+MIN         : 'min' ;
+MAX         : 'max' ;
+ABS         : 'abs' ;
+SECOND      : 'second' ;
+MILLISECOND : 'millisecond' ;
+MICROSECOND : 'microsecond' ;
+NOW         : 'now' ;
+MEM_WRITE   : 'mem_write' ;
+
+// Instructions
+
+PKT_GEN_INSTR       : 'pkt_gen_instr' ;
+TIMER_START         : 'timer_start' ;
+TIMER_RESTART       : 'timer_restart' ;
+TIMER_STOP          : 'timer_stop' ;
+NEW_CTX_INSTR       : 'new_ctx_instr' ;
+NEW_RX_ORDERED_DATA : 'new_rx_ordered_data' ;
+ADD_RX_DATA_SEG     : 'add_rx_data_seg' ;
+FLUSH_AND_NOTIFY    : 'flush_and_notify' ;
+
+SET_DURATION: 'set_duration';
+START       : 'start';
+STOP        : 'stop';
+RESTART     : 'restart';
+IS_ACTIVE   : 'isActive';
+
+
+INT         : [0-9]+ ;
+FLOAT       : [0-9]*'.'[0-9]+ ;
+FALSE       : 'false' ;
+TRUE        : 'true' ;
+
+ID          : [a-zA-Z][_a-zA-Z0-9]* ;
+
+NEWLINE     : [ \r\n\t]+ -> skip;
+COMMENT     : ('//' ~[\r\n]* | '/*' .*? '*/') -> skip ;  

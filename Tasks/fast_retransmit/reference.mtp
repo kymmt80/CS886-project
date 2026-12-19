@@ -1,0 +1,65 @@
+// Hand-written solution, used to check the simulator and the tests. Never include it in a prompt.
+
+event AckEvent : NET_EVENT {
+    int32 ack_no;
+    int32 rwnd;
+    bool is_pure_ack;
+}
+
+interm_output Scratch {
+    bool retransmit;
+}
+
+rx_net_parser NetParser {
+    list<event_t> packet_parser(IpHeader ip, pkt_t packet) {
+        TcpPacket pkt;
+        packet.extract_hdr(pkt);
+
+        AckEvent ev;
+        ev.ack_no = pkt.ack_no;
+        ev.rwnd = pkt.rwnd;
+        ev.is_pure_ack = pkt.data_len == 0 && !pkt.syn && !pkt.fin;
+
+        list<event_t> events;
+        events.add(ev);
+        return events;
+    }
+}
+
+void update_window(AckEvent ev, TcpContext ctx, Scratch s) {
+    if (ev.ack_no > ctx.snd_una) {
+        if (ctx.in_fast_recovery) {
+            ctx.cwnd = ctx.ssthresh;
+            ctx.in_fast_recovery = false;
+        }
+        ctx.dup_acks = 0;
+        ctx.snd_una = ev.ack_no;
+    } else if (ev.is_pure_ack && ev.ack_no == ctx.snd_una && ev.rwnd == ctx.rwnd && ctx.snd_nxt > ctx.snd_una) {
+        ctx.dup_acks = ctx.dup_acks + 1;
+        if (ctx.in_fast_recovery) {
+            ctx.cwnd = ctx.cwnd + ctx.smss;
+        } else if (ctx.dup_acks == 3) {
+            int32 flight_size = ctx.snd_nxt - ctx.snd_una;
+            ctx.ssthresh = max(flight_size / 2, 2 * ctx.smss);
+            ctx.cwnd = ctx.ssthresh + 3 * ctx.smss;
+            ctx.in_fast_recovery = true;
+            s.retransmit = true;
+        }
+    }
+    ctx.rwnd = ev.rwnd;
+}
+
+list<instr_t> send_lost_segment(AckEvent ev, TcpContext ctx, Scratch s) {
+    list<instr_t> instrs;
+    if (s.retransmit) {
+        TcpPacket pkt;
+        pkt.seq = ctx.snd_una;
+        pkt.data_len = ctx.smss;
+        instrs.add(pkt_gen_instr(ctx.local_ip, ctx.remote_ip, pkt));
+    }
+    return instrs;
+}
+
+dispatch Dispatcher {
+    AckEvent -> {update_window, send_lost_segment};
+}

@@ -1,0 +1,36 @@
+Task: the sender's reaction to one incoming packet, as described by RFC 5681 section 3.2.
+
+Scope:
+- The application has no unsent data, so no new data is ever sent.
+- When an ACK for new data arrives outside of fast recovery, leave cwnd unchanged
+  (slow start and congestion avoidance are handled elsewhere).
+- Where the RFC gives an upper limit for a value, use that limit.
+- Every data segment is full-sized (smss bytes).
+- Sequence numbers do not wrap around, and there is only one flow.
+- Every incoming packet updates rwnd to the window that it advertises.
+- A packet that neither acknowledges new data nor is a duplicate ACK changes nothing else.
+  In particular, it does not reset the count of duplicate ACKs.
+
+Input, one incoming packet:
+- src, dst: integers, the IP addresses
+- seq: integer
+- ack_no: integer
+- rwnd: integer
+- data_len: integer, bytes of data in the packet
+- syn, fin: booleans
+
+State, kept between packets:
+- local_ip, remote_ip: integers
+- smss: integer
+- cwnd: integer
+- ssthresh: integer
+- snd_una: integer, first unacknowledged sequence number
+- snd_nxt: integer, next sequence number to send
+- rwnd: integer, window advertised in the last ACK
+- dup_acks: integer, starts at 0
+- in_fast_recovery: boolean, starts as false
+
+Output:
+- The updated state.
+- The packets to send, if any, from local_ip to remote_ip. Each has the fields seq, ack_no, rwnd, data_len,
+  syn and fin. The data_len bytes of data that start at seq are added when the packet is sent.

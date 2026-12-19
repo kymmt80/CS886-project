@@ -1,0 +1,67 @@
+{% if solo_run or stage == 2 -%}
+The following MTP declarations define the scope of the task and the interface
+that the final MTP program must use:
+
+{{ mtp_declarations }}
+
+{% else -%}
+The following describes the scope of the task, and its input, state and output:
+
+{{ task_description }}
+
+{% endif -%}
+{% if solo_run -%}
+Your task is to translate the following documentation into MTP.
+
+{{ rfc_document }}
+
+{% elif stage == 1 and target_language == "NL" -%}
+Your task is to describe, in structured natural language, the behavior that the following documentation
+specifies for this task. Do not write code or pseudocode.
+
+Use these three sections:
+1. State: each state variable and what it means.
+2. Definitions: the terms and conditions that the rules use.
+3. Rules: for each kind of incoming packet, the condition under which the rule applies, the changes to
+   the state, and the packets to send.
+
+{{ rfc_document }}
+
+Return only the description.
+{%- elif stage == 1 -%}
+Your task is to translate the following documentation into {{ target_language }}.
+
+{{ rfc_document }}
+
+Return only the generated {{ target_language }} code.
+{%- endif %}
+{%- if solo_run or stage == 2 -%}
+First, carefully study the MTP grammar, The following ANTLR grammar defines the syntax of MTP.
+The generated code must conform to this grammar:
+
+{{ mtp_grammar }}
+
+The uppercase names in the grammar (such as MAX) are token names. In the code, write the text that
+the token stands for (such as max).
+
+The following documentation explains the semantics
+of the language:
+
+{{ mtp_documentation }}
+
+
+{% if not solo_run and target_language == "NL" -%}
+Write an MTP program that implements the following
+description:
+
+{{ intermediate_code }}
+
+{% elif not solo_run -%}
+Translate the following {{ target_language }} program
+into MTP:
+
+{{ intermediate_code }}
+
+{% endif -%}
+Return only the generated MTP code.
+{%- endif %}
